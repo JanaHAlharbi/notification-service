@@ -1,0 +1,10 @@
+/vendor
+/.idea
+/.vscode
+.env
+.DS_Store
+storage/logs/*.log
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+database/database.sqlite

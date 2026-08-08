@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notification Fanout Service — Dashboard</title>
+<style>
+  :root {
+    --accent: #1f4e79;
+    --accent-light: #eaf1f8;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --border: #e2e5e9;
+    --text: #1a202c;
+    --muted: #6b7280;
+    --pending: #9ca3af;
+    --processing: #3b82f6;
+    --sent: #16a34a;
+    --failed: #f59e0b;
+    --dead: #dc2626;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--accent);
+    color: white;
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+  header p { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.85; }
+  .health {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    background: rgba(255,255,255,0.12);
+    padding: 6px 14px;
+    border-radius: 999px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #9ca3af; }
+  .dot.ok { background: #4ade80; }
+  .dot.bad { background: #f87171; }
+
+  main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .card h2 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    color: var(--accent);
+  }
+  .card .sub {
+    margin: 0 0 16px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 12px 0 4px;
+  }
+  label:first-of-type { margin-top: 0; }
+  input[type=text], select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.9rem;
+    background: #fff;
+  }
+  .checks { display: flex; gap: 16px; margin-top: 6px; }
+  .checks label { display: flex; align-items: center; gap: 6px; font-weight: 400; color: var(--text); margin: 0; }
+  .checks input { width: auto; }
+
+  button {
+    margin-top: 16px;
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { opacity: 0.9; }
+  button.secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+
+  .response {
+    margin-top: 14px;
+    font-size: 0.78rem;
+    background: #0f172a;
+    color: #d1fae5;
+    padding: 10px;
+    border-radius: 6px;
+    max-height: 160px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    display: none;
+  }
+  .response.show { display: block; }
+
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .toolbar h2 { margin: 0; }
+  .refresh-note { font-size: 0.75rem; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr.event-row { cursor: pointer; }
+  tr.event-row:hover { background: var(--accent-light); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: white;
+  }
+  .badge.pending { background: var(--pending); }
+  .badge.processing { background: var(--processing); }
+  .badge.sent { background: var(--sent); }
+  .badge.failed { background: var(--failed); }
+  .badge.dead_letter { background: var(--dead); }
+  .badge.fanned_out, .badge.received { background: var(--accent); }
+
+  .deliveries-panel {
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 6px 0 12px;
+    font-size: 0.8rem;
+  }
+  .deliveries-panel div.d-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .deliveries-panel div.d-row:last-child { border-bottom: none; }
+  .d-error { color: var(--dead); font-size: 0.72rem; margin-top: 2px; }
+
+  .empty { color: var(--muted); font-size: 0.85rem; padding: 20px 0; text-align: center; }
+
+  .notif-item {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+    font-size: 0.85rem;
+  }
+  .notif-item:last-child { border-bottom: none; }
+  .notif-item .meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Notification Fanout Service</h1>
+  </div>
+  <div class="health"><span class="dot" id="health-dot"></span><span id="health-text">checking…</span></div>
+</header>
+
+<main>
+  <!-- LEFT: send event form -->
+  <div class="card">
+    <h2>Send a test event</h2>
+    <p class="sub">Simulates a source system (like a PM tool or CRM) sending a notification.</p>
+
+    <label>Source system</label>
+    <select id="source-select">
+      <option value="mock-pm-system-key-local-dev-only">Mock PM System</option>
+      <option value="mock-crm-system-key-local-dev-only">Mock CRM System</option>
+    </select>
+
+    <label>API key</label>
+    <input type="text" id="api-key" value="mock-pm-system-key-local-dev-only">
+
+    <label>Event type</label>
+    <select id="event-type">
+      <option value="task_assigned">task_assigned</option>
+      <option value="lead_assigned">lead_assigned</option>
+      <option value="vacation_approved">vacation_approved</option>
+      <option value="invoice_created">invoice_created</option>
+    </select>
+
+    <label>Recipient</label>
+    <input type="text" id="recipient" value="alice@example.com">
+
+    <label>Channels</label>
+    <div class="checks">
+      <label><input type="checkbox" id="ch-inapp" checked> in_app</label>
+      <label><input type="checkbox" id="ch-email" checked> email</label>
+    </div>
+
+    <div class="checks" style="margin-top: 14px;">
+      <label><input type="checkbox" id="simulate-failure"> Simulate a delivery failure</label>
+    </div>
+
+    <button onclick="sendEvent()">Send event</button>
+    <div class="response" id="send-response"></div>
+  </div>
+
+  <!-- RIGHT: events + notifications -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div class="card">
+      <div class="toolbar">
+        <h2>Recent events</h2>
+        <span class="refresh-note">auto-refreshing every 4s</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Type</th><th>Status</th><th>Created</th></tr>
+        </thead>
+        <tbody id="events-body">
+          <tr><td colspan="4" class="empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Check a user's in-app notifications</h2>
+      <p class="sub">Looks up what a recipient would see in-app.</p>
+      <label>Recipient</label>
+      <input type="text" id="notif-recipient" value="alice@example.com">
+      <button class="secondary" onclick="loadNotifications()">Look up</button>
+      <div id="notif-list" style="margin-top:14px;"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = ''; // same-origin, served by Laravel itself
+
+document.getElementById('source-select').addEventListener('change', (e) => {
+  document.getElementById('api-key').value = e.target.value;
+});
+
+async function checkHealth() {
+  const dot = document.getElementById('health-dot');
+  const text = document.getElementById('health-text');
+  try {
+    const res = await fetch(API + '/api/health');
+    if (res.ok) {
+      dot.className = 'dot ok';
+      text.textContent = 'API online';
+    } else {
+      throw new Error();
+    }
+  } catch {
+    dot.className = 'dot bad';
+    text.textContent = 'API unreachable';
+  }
+}
+
+async function sendEvent() {
+  const apiKey = document.getElementById('api-key').value.trim();
+  const eventType = document.getElementById('event-type').value;
+  const recipient = document.getElementById('recipient').value.trim();
+  const channels = [];
+  if (document.getElementById('ch-inapp').checked) channels.push('in_app');
+  if (document.getElementById('ch-email').checked) channels.push('email');
+  const simulateFailure = document.getElementById('simulate-failure').checked;
+
+  const sampleData = {
+    task_assigned: { task_title: 'Design the delivery retry policy', project_name: 'Notification Fanout Service', due_date: '2026-08-15' },
+    lead_assigned: { lead_name: 'Acme Test Corp', company_name: 'Acme Test Corp', contact_email: 'contact@acme-test.example.com' },
+    vacation_approved: { start_date: '2026-09-01', end_date: '2026-09-05', approver_name: 'Sam Manager' },
+    invoice_created: { invoice_number: 'INV-1042', amount: '$1,250.00', due_date: '2026-08-20' },
+  };
+
+  const body = {
+    event_id: crypto.randomUUID(),
+    event_type: eventType,
+    recipients: [recipient],
+    channels: channels.length ? channels : ['in_app'],
+    data: sampleData[eventType],
+  };
+  if (simulateFailure) body.simulate_failure = true;
+
+  const box = document.getElementById('send-response');
+  box.classList.add('show');
+  box.textContent = 'Sending…';
+
+  try {
+    const res = await fetch(API + '/api/v1/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json();
+    box.textContent = 'Response [' + res.status + ']\n' + JSON.stringify(json, null, 2);
+    loadEvents();
+  } catch (e) {
+    box.textContent = 'Request failed: ' + e.message;
+  }
+}
+
+function statusBadge(status) {
+  return '<span class="badge ' + status + '">' + status + '</span>';
+}
+
+let expanded = {};
+
+async function loadEvents() {
+  const tbody = document.getElementById('events-body');
+  try {
+    const res = await fetch(API + '/api/v1/events?per_page=15');
+    const json = await res.json();
+    const events = json.data || [];
+    if (!events.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty">No events yet — send one on the left.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = events.map(ev => {
+      const isOpen = expanded[ev.id];
+      const deliveriesHtml = (ev.deliveries || []).map(d => `
+        <div class="d-row">
+          <span>${d.recipient} · ${d.channel}</span>
+          <span>${statusBadge(d.status)} ${d.attempts ? '(' + d.attempts + ' tries)' : ''}</span>
+        </div>
+        ${d.last_error ? '<div class="d-error">' + d.last_error + '</div>' : ''}
+      `).join('');
+      return `
+        <tr class="event-row" onclick="toggleEvent(${ev.id})">
+          <td>#${ev.id}</td>
+          <td>${ev.event_type}</td>
+          <td>${statusBadge(ev.status)}</td>
+          <td>${new Date(ev.created_at).toLocaleTimeString()}</td>
+        </tr>
+        ${isOpen ? `<tr><td colspan="4"><div class="deliveries-panel">${deliveriesHtml}</div></td></tr>` : ''}
+      `;
+    }).join('');
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty">Could not load events.</td></tr>';
+  }
+}
+
+function toggleEvent(id) {
+  expanded[id] = !expanded[id];
+  loadEvents();
+}
+
+async function loadNotifications() {
+  const recipient = document.getElementById('notif-recipient').value.trim();
+  const list = document.getElementById('notif-list');
+  list.innerHTML = 'Loading…';
+  try {
+    const res = await fetch(API + '/api/v1/users/' + encodeURIComponent(recipient) + '/notifications');
+    const json = await res.json();
+    const items = json.data || [];
+    if (!items.length) {
+      list.innerHTML = '<div class="empty">No in-app notifications for this recipient yet.</div>';
+      return;
+    }
+    list.innerHTML = items.map(n => `
+      <div class="notif-item">
+        <div>${n.body}</div>
+        <div class="meta">${new Date(n.created_at).toLocaleString()}</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    list.innerHTML = '<div class="empty">Could not load notifications.</div>';
+  }
+}
+
+checkHealth();
+loadEvents();
+loadNotifications();
+setInterval(checkHealth, 8000);
+setInterval(loadEvents, 4000);
+</script>
+
+</body>
+</html>
