@@ -9,34 +9,58 @@ use Illuminate\Support\Str;
 /**
  * Mock CRM source system (Section 6).
  *
- * Simulates a CRM sending a `lead_assigned` event whenever a new lead is
- * assigned to a sales employee. Run: php artisan mock:crm-system
+ * Simulates a CRM sending one of its 2 event types - `deal_lost` or
+ * `deal_won` - via --event-type. Run: php artisan mock:crm-system
  */
 class MockCrmSystem extends Command
 {
     protected $signature = 'mock:crm-system
         {--recipient=sales.bob@example.com : Fake recipient user}
+        {--event-type=deal_lost : One of: deal_lost, deal_won}
         {--channels=in_app,email : Comma separated channels}
         {--simulate-failure : Ask the fake email provider to fail this send}
         {--event-id= : Override the event_id (defaults to a random one, i.e. NOT a retry)}';
 
-    protected $description = 'Send a fake lead_assigned event, as if from a CRM system';
+    protected $description = 'Send a fake CRM-system event (deal_lost or deal_won)';
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sampleData(string $eventType): array
+    {
+        return match ($eventType) {
+            'deal_lost' => [
+                'deal_name' => 'Retail POS Rollout',
+                'company_name' => 'Basma Retail',
+                'lost_reason' => 'Chose a competitor',
+            ],
+            'deal_won' => [
+                'deal_name' => 'Annual Store Supply Contract',
+                'company_name' => 'Panda',
+                'deal_value' => '18,000 SAR',
+            ],
+            default => throw new \InvalidArgumentException("Unknown event type for mock:crm-system: {$eventType}"),
+        };
+    }
 
     public function handle(): int
     {
         $baseUrl = rtrim(env('NOTIFICATION_SERVICE_URL', 'http://localhost:8000'), '/');
         $apiKey = env('CRM_SYSTEM_API_KEY', 'mock-crm-system-key-local-dev-only');
+        $eventType = $this->option('event-type');
+
+        if (! in_array($eventType, ['deal_lost', 'deal_won'], true)) {
+            $this->error("Invalid --event-type '{$eventType}'. Must be one of: deal_lost, deal_won.");
+
+            return self::FAILURE;
+        }
 
         $payload = [
             'event_id' => $this->option('event-id') ?: (string) Str::uuid(),
-            'event_type' => 'lead_assigned',
+            'event_type' => $eventType,
             'recipients' => [$this->option('recipient')],
             'channels' => explode(',', $this->option('channels')),
-            'data' => [
-                'lead_name' => 'Acme Test Corp',
-                'company_name' => 'Acme Test Corp',
-                'contact_email' => 'contact@acme-test.example.com',
-            ],
+            'data' => $this->sampleData($eventType),
         ];
 
         if ($this->option('simulate-failure')) {

@@ -27,8 +27,8 @@ trait CreatesSourceSystems
         \App\Models\NotificationTemplate::create([
             'event_type' => 'task_assigned',
             'channel' => 'email',
-            'subject' => 'New task: {{task_title}}',
-            'body' => 'Task "{{task_title}}" was assigned to you.',
+            'subject' => '{{task_title}} just landed in your queue',
+            'body' => "Heads up — \"{{task_title}}\" just got added to your plate on {{project_name}}. It's due {{due_date}}, so plan accordingly.",
         ]);
     }
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Delivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\CreatesSourceSystems;
 use Tests\TestCase;
 
@@ -18,6 +19,8 @@ class ViewApisTest extends TestCase
 
     public function test_can_view_an_event_and_its_deliveries(): void
     {
+        Mail::fake();
+
         $this->createActiveSourceSystem('good-key');
         $this->seedTaskAssignedTemplates();
 

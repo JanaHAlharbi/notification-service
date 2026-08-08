@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Delivery;
 use App\Models\NotificationEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\CreatesSourceSystems;
 use Tests\TestCase;
 
@@ -14,6 +15,8 @@ class IdempotencyTest extends TestCase
 
     public function test_sending_the_same_event_id_twice_does_not_duplicate_it(): void
     {
+        Mail::fake();
+
         $this->createActiveSourceSystem('good-key');
         $this->seedTaskAssignedTemplates();
 

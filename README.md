@@ -163,6 +163,21 @@ maps a channel string to a provider class. Adding SMS later means: write
 `SendDeliveryJob`, the fanout logic, and the retry mechanism are
 untouched.
 
+### Email delivery
+
+The `email` channel (`FakeEmailProvider`) sends through
+[Mailtrap](https://mailtrap.io)'s SMTP sandbox — messages land in a
+Mailtrap test inbox, never a real recipient, so it's safe to leave wired
+up for local dev. Credentials go in `.env` (`MAIL_MAILER`, `MAIL_HOST`,
+`MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`,
+`MAIL_FROM_NAME`) — see `.env.example` for placeholder values and replace
+`MAIL_USERNAME`/`MAIL_PASSWORD` with your own Mailtrap sandbox inbox's SMTP
+credentials. The `simulate_failure` / `simulate_failure_recipients` demo
+mechanism (see Retry policy below) is unaffected — it still throws before
+any mail is sent. Automated tests call `Mail::fake()` and assert against
+`App\Mail\DeliveryNotificationMail`, so `php artisan test` never makes a
+real network call to Mailtrap.
+
 ### Idempotency (R-3)
 
 Detection is DB-level: `UNIQUE(source_system_id, event_id)`. The

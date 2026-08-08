@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendDeliveryJob;
+use App\Mail\DeliveryNotificationMail;
 use App\Models\Delivery;
 use App\Models\InAppNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\CreatesSourceSystems;
 use Tests\TestCase;
 
@@ -45,6 +47,8 @@ class DeliveryChannelsTest extends TestCase
 
     public function test_email_delivery_renders_and_marks_sent(): void
     {
+        Mail::fake();
+
         $this->createActiveSourceSystem('good-key');
         $this->seedTaskAssignedTemplates();
 
@@ -58,21 +62,26 @@ class DeliveryChannelsTest extends TestCase
 
         $delivery = Delivery::where('channel', 'email')->first();
         $this->assertSame(Delivery::STATUS_SENT, $delivery->status);
-        $this->assertSame('New task: Build the email channel', $delivery->rendered_subject);
+        $this->assertSame('Build the email channel just landed in your queue', $delivery->rendered_subject);
+
+        Mail::assertSent(DeliveryNotificationMail::class, function ($mail) use ($delivery) {
+            return $mail->hasTo($delivery->recipient)
+                && $mail->rendered['subject'] === $delivery->rendered_subject;
+        });
     }
 
     public function test_missing_template_fails_the_delivery_with_a_clear_error(): void
     {
         $this->createActiveSourceSystem('good-key');
-        // Note: no templates seeded for "invoice_created".
+        // Note: no templates seeded for "deal_lost".
 
         try {
             $this->withHeaders(['X-API-Key' => 'good-key'])->postJson('/api/v1/events', [
                 'event_id' => 'evt-no-template-1',
-                'event_type' => 'invoice_created',
+                'event_type' => 'deal_lost',
                 'recipients' => ['finance@example.com'],
                 'channels' => ['in_app'],
-                'data' => ['invoice_number' => 'INV-1'],
+                'data' => ['deal_name' => 'Test Deal'],
             ]);
         } catch (\Throwable $e) {
             // With QUEUE_CONNECTION=sync, a job failure re-throws into the

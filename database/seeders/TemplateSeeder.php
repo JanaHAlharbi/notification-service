@@ -17,25 +17,29 @@ class TemplateSeeder extends Seeder
             // Mock PM system events
             ['event_type' => 'task_assigned', 'channel' => 'in_app', 'subject' => null,
                 'body' => 'You have been assigned to task "{{task_title}}".'],
-            ['event_type' => 'task_assigned', 'channel' => 'email', 'subject' => 'New task assigned: {{task_title}}',
-                'body' => "Hi,\n\nYou have been assigned to task \"{{task_title}}\" in project \"{{project_name}}\".\n\nDue: {{due_date}}"],
+            ['event_type' => 'task_assigned', 'channel' => 'email', 'subject' => '{{task_title}} just landed in your queue',
+                'body' => "Heads up — \"{{task_title}}\" just got added to your plate on {{project_name}}. It's due {{due_date}}, so plan accordingly."],
+
+            ['event_type' => 'comment_added', 'channel' => 'in_app', 'subject' => null,
+                'body' => 'New comment from {{comment_author}} on task "{{task_title}}".'],
+            ['event_type' => 'comment_added', 'channel' => 'email', 'subject' => '{{comment_author}} commented on {{task_title}}',
+                'body' => "{{comment_author}} just left a comment on \"{{task_title}}\":\n\n\"{{comment_text}}\"\n\nWorth a quick reply when you get a chance."],
+
+            ['event_type' => 'sprint_started', 'channel' => 'in_app', 'subject' => null,
+                'body' => 'Sprint "{{sprint_name}}" has started.'],
+            ['event_type' => 'sprint_started', 'channel' => 'email', 'subject' => '{{sprint_name}} is officially underway',
+                'body' => "{{sprint_name}} is now underway, running from {{start_date}} to {{end_date}}. Let's make it a good one."],
 
             // Mock CRM events
-            ['event_type' => 'lead_assigned', 'channel' => 'in_app', 'subject' => null,
-                'body' => 'A new lead, "{{lead_name}}", has been assigned to you.'],
-            ['event_type' => 'lead_assigned', 'channel' => 'email', 'subject' => 'New lead assigned: {{lead_name}}',
-                'body' => "Hi,\n\nA new lead, \"{{lead_name}}\" from {{company_name}}, has been assigned to you.\n\nContact: {{contact_email}}"],
+            ['event_type' => 'deal_lost', 'channel' => 'in_app', 'subject' => null,
+                'body' => 'Deal "{{deal_name}}" with {{company_name}} was lost.'],
+            ['event_type' => 'deal_lost', 'channel' => 'email', 'subject' => "{{deal_name}} didn't come through",
+                'body' => "Wanted to flag that the {{deal_name}} deal with {{company_name}} fell through. The reason given: {{lost_reason}}."],
 
-            // Stretch mock events (HR / Finance), kept for extensibility demo
-            ['event_type' => 'vacation_approved', 'channel' => 'in_app', 'subject' => null,
-                'body' => 'Your vacation request from {{start_date}} to {{end_date}} was approved.'],
-            ['event_type' => 'vacation_approved', 'channel' => 'email', 'subject' => 'Vacation request approved',
-                'body' => "Hi,\n\nYour vacation request from {{start_date}} to {{end_date}} has been approved by {{approver_name}}."],
-
-            ['event_type' => 'invoice_created', 'channel' => 'in_app', 'subject' => null,
-                'body' => 'Invoice {{invoice_number}} for {{amount}} has been created.'],
-            ['event_type' => 'invoice_created', 'channel' => 'email', 'subject' => 'Invoice {{invoice_number}} created',
-                'body' => "Hi,\n\nInvoice {{invoice_number}} for {{amount}} has been created and is due {{due_date}}."],
+            ['event_type' => 'deal_won', 'channel' => 'in_app', 'subject' => null,
+                'body' => 'Deal "{{deal_name}}" with {{company_name}} was won!'],
+            ['event_type' => 'deal_won', 'channel' => 'email', 'subject' => '{{deal_name}} is officially closed',
+                'body' => 'Good news — {{company_name}} just signed on for {{deal_name}}, worth {{deal_value}}. Nice work closing this one.'],
         ];
 
         foreach ($templates as $template) {
@@ -45,6 +49,6 @@ class TemplateSeeder extends Seeder
             );
         }
 
-        $this->command?->info('Seeded notification templates for 4 event types x 2 channels.');
+        $this->command?->info('Seeded notification templates for 5 event types x 2 channels.');
     }
 }

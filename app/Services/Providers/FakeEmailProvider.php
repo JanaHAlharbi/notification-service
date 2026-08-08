@@ -2,14 +2,16 @@
 
 namespace App\Services\Providers;
 
+use App\Mail\DeliveryNotificationMail;
 use App\Models\Delivery;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 
 /**
- * Fake email "provider" for local development (R-5.2 / Out of Scope: no
- * real email gateway is ever used). It logs the rendered email instead of
- * sending it anywhere.
+ * Email provider for local development. Sends through Mailtrap's SMTP
+ * sandbox (see `.env` MAIL_* / config/mail.php) - messages land in a
+ * Mailtrap inbox, never a real recipient, so it's safe to leave wired up
+ * outside of production.
  *
  * To make failure/retry behaviour demoable, the event payload can include
  * `simulate_failure: true` and, optionally, `simulate_failure_recipients`
@@ -30,10 +32,6 @@ class FakeEmailProvider implements ProviderInterface
             }
         }
 
-        Log::channel(config('logging.default'))->info('fake_email_sent', [
-            'to' => $delivery->recipient,
-            'subject' => $rendered['subject'],
-            'body' => $rendered['body'],
-        ]);
+        Mail::to($delivery->recipient)->send(new DeliveryNotificationMail($rendered, $delivery->event->event_type));
     }
 }

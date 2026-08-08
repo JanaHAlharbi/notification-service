@@ -212,13 +212,14 @@
     <label>Event type</label>
     <select id="event-type">
       <option value="task_assigned">task_assigned</option>
-      <option value="lead_assigned">lead_assigned</option>
-      <option value="vacation_approved">vacation_approved</option>
-      <option value="invoice_created">invoice_created</option>
+      <option value="comment_added">comment_added</option>
+      <option value="sprint_started">sprint_started</option>
+      <option value="deal_lost">deal_lost</option>
+      <option value="deal_won">deal_won</option>
     </select>
 
     <label>Recipient</label>
-    <input type="text" id="recipient" value="alice@example.com">
+    <input type="text" id="recipient" value="Ghala@example.com">
 
     <label>Channels</label>
     <div class="checks">
@@ -255,7 +256,7 @@
       <h2>Check a user's in-app notifications</h2>
       <p class="sub">Looks up what a recipient would see in-app.</p>
       <label>Recipient</label>
-      <input type="text" id="notif-recipient" value="alice@example.com">
+      <input type="text" id="notif-recipient" value="Ghala@example.com">
       <button class="secondary" onclick="loadNotifications()">Look up</button>
       <div id="notif-list" style="margin-top:14px;"></div>
     </div>
@@ -265,9 +266,32 @@
 <script>
 const API = ''; // same-origin, served by Laravel itself
 
+// Which event types each mock source system is allowed to send - keyed by
+// the source-select value (its fake API key), matching TemplateSeeder.php.
+const EVENT_TYPES_BY_SOURCE = {
+  'mock-pm-system-key-local-dev-only': ['task_assigned', 'comment_added', 'sprint_started'],
+  'mock-crm-system-key-local-dev-only': ['deal_lost', 'deal_won'],
+};
+
+function updateEventTypeOptions() {
+  const sourceKey = document.getElementById('source-select').value;
+  const eventTypeSelect = document.getElementById('event-type');
+  const validTypes = EVENT_TYPES_BY_SOURCE[sourceKey] || [];
+  const previouslySelected = eventTypeSelect.value;
+
+  eventTypeSelect.innerHTML = validTypes
+    .map(type => `<option value="${type}">${type}</option>`)
+    .join('');
+
+  eventTypeSelect.value = validTypes.includes(previouslySelected) ? previouslySelected : validTypes[0];
+}
+
 document.getElementById('source-select').addEventListener('change', (e) => {
   document.getElementById('api-key').value = e.target.value;
+  updateEventTypeOptions();
 });
+
+updateEventTypeOptions(); // apply filtering for whichever source is selected by default, before first render
 
 async function checkHealth() {
   const dot = document.getElementById('health-dot');
@@ -286,6 +310,12 @@ async function checkHealth() {
   }
 }
 
+function daysFromNow(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 async function sendEvent() {
   const apiKey = document.getElementById('api-key').value.trim();
   const eventType = document.getElementById('event-type').value;
@@ -297,9 +327,10 @@ async function sendEvent() {
 
   const sampleData = {
     task_assigned: { task_title: 'Design the delivery retry policy', project_name: 'Notification Fanout Service', due_date: '2026-08-15' },
-    lead_assigned: { lead_name: 'Acme Test Corp', company_name: 'Acme Test Corp', contact_email: 'contact@acme-test.example.com' },
-    vacation_approved: { start_date: '2026-09-01', end_date: '2026-09-05', approver_name: 'Sam Manager' },
-    invoice_created: { invoice_number: 'INV-1042', amount: '$1,250.00', due_date: '2026-08-20' },
+    comment_added: { task_title: 'Fix login page bug', comment_author: 'Noura Al-Harbi', comment_text: 'Can we double check the error handling here?' },
+    sprint_started: { sprint_name: 'Sprint 12', start_date: daysFromNow(0), end_date: daysFromNow(14) },
+    deal_lost: { deal_name: 'Retail POS Rollout', company_name: 'Basma Retail', lost_reason: 'Chose a competitor' },
+    deal_won: { deal_name: 'Annual Store Supply Contract', company_name: 'Panda', deal_value: '18,000 SAR' },
   };
 
   const body = {
